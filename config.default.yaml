@@ -1,0 +1,71 @@
+# Шаблон конфигурации сервера: скопируйте в config.yaml и поправьте под свой ПК.
+#   copy config.default.yaml config.yaml   (Windows CMD из каталога server)
+#
+# Полное описание полей — server/README.md
+
+# Настройки пайплайна ASR → перевод → TTS (CosyVoice или Silero).
+device: cuda
+
+whisper:
+  model_size: large-v3
+  compute_type: float16
+
+translator:
+  model_name: Helsinki-NLP/opus-mt-en-ru
+  # Marian opus-mt-en-ru: до ~512 токенов на вызов; длинные предложения режутся по словам/токенам.
+  # Перевод идёт по предложениям (не целым абзацем) — иначе модель часто сильно сжимает выход.
+  max_input_tokens: 508
+  max_output_tokens: 512
+
+tts:
+  # --- Выбор движка синтеза ---
+  # engine: какой TTS использовать целиком.
+  #   cosyvoice — CosyVoice3 + клонирование по первым N сек входного WAV (нужен клон репозитория CosyVoice).
+  #   silero    — Silero v5, фиксированный русский голос из tts.silero (model_id ниже не используется). hub_model_id — пакет из models.yml; speaker — голос внутри пакета (см. комментарии в silero: ниже).
+  engine: silero
+  # model_id: только для engine: cosyvoice — репозиторий весов на Hugging Face (snapshot_download).
+  # При engine: silero поле можно не трогать: оно игнорируется; удобно оставить для переключения обратно на cosyvoice.
+  model_id: FunAudioLLM/Fun-CosyVoice3-0.5B-2512
+  # Пути к клону CosyVoice (эквивалент переменных COSYVOICE_ROOT / COSYVOICE_MATCHA_PATH).
+  # Имеют смысл только при engine: cosyvoice. Пустая строка "" = не задавать из файла (тогда берутся переменные окружения, если вы их выставили вручную).
+  # Непустое значение перезаписывает соответствующую переменную окружения в этом процессе при старте приложения.
+  cosyvoice:
+    root: ""
+    matcha_path: ""
+  silero:
+    # --- torch.hub.load(snakers4/silero-models, model=silero_tts) ---
+    # Язык каталога в models.yml; hub_model_id должен относиться к этому языку (для русских пакетов v5_* — всегда ru).
+    language: ru
+    # Ключ пакета весов в models.yml (не путать с именем голоса ниже).
+    hub_model_id: v5_1_ru
+    # Доверять репозиторию при загрузке из GitHub (аргумент trust_repo у torch.hub.load). false может помешать первой загрузке.
+    trust_repo: true
+    # Голос внутри пакета — аргумент apply_tts(..., speaker=...), не путать с hub_model_id.
+    # Для v5_1_ru обычно: aidar, baya, kseniya, xenia, eugene (см. server/README и таблицу V5 в silero-models).
+    # У v5_4_ru нет eugene; точный список — в актуальном README / models.yml.
+    speaker: xenia
+    # Частота синтеза на стороне Silero (должна входить в sample_rate пакета в models.yml; у русского v5 чаще всего 8000 / 24000 / 48000).
+    native_sample_rate: 48000
+    # Авторасстановка ударений для русского v5; при ручной разметке ударений в тексте (+ после гласной) можно выключить.
+    put_accent: true
+    # Подстановка буквы ё там, где модель считает нужным (не замена всего текста).
+    put_yo: true
+    # Разрешить модели снимать омографию по контексту через ударение (например зам+ок / замо+к).
+    put_stress_homo: true
+    # Аналогично для омографии с буквой ё.
+    put_yo_homo: true
+    # Скорость речи: пусто / null — как сейчас (text= + put_*). Иначе SSML prosody rate у Silero: x-slow, slow, medium, fast, x-fast (ускорить: fast или x-fast). См. https://github.com/snakers4/silero-models/wiki/SSML
+    # speech_rate: medium
+    # Частота WAV на выходе API — поле audio.output_sample_rate; при значении ≠ native_sample_rate нужен torchaudio.
+
+audio:
+  reference_duration_seconds: 10.0
+  output_sample_rate: 16000
+  # Ожидаемый формат входного WAV (для проверки; при несовпадении — предупреждение в логах).
+  expected_channels: 1
+  expected_sample_rate: 16000
+  expected_subtype: PCM_16
+
+server:
+  lock_timeout_seconds: 60
+  temp_dir_prefix: tts_server_
