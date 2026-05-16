@@ -1,0 +1,29 @@
+# Сервер: FastAPI + Whisper + Marian + TTS (CosyVoice3 или Silero).
+# PyTorch: установите сборку с CUDA под вашу версию драйвера с https://pytorch.org/
+
+# Setuptools 82+ удалил pkg_resources; Lightning/Matcha-TTS из CosyVoice всё ещё импортируют pkg_resources.
+setuptools>=69,<82
+
+fastapi>=0.110.0
+uvicorn[standard]>=0.29.0
+python-multipart>=0.0.9
+
+faster-whisper>=1.0.3
+transformers>=4.38.0
+sentencepiece>=0.2.0
+accelerate>=0.27.0
+
+torch>=2.2.0
+torchaudio>=2.2.0
+
+soundfile>=0.12.1
+pydub>=0.25.1
+pyyaml>=6.0.1
+numpy>=1.26.0
+
+huggingface_hub>=0.23.0
+omegaconf>=2.3.0
+
+# CosyVoice НЕ устанавливается через ``pip install git+...``: в корне репозитория нет setup.py/pyproject.toml.
+# См. README.md: клонировать репозиторий с субмодулями и выполнить pip install -r requirements.txt ВНУТРИ CosyVoice,
+# затем задать COSYVOICE_ROOT и при необходимости COSYVOICE_MATCHA_PATH (или PYTHONPATH).
